@@ -1,0 +1,72 @@
+import { createHash, generateKeyPairSync } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type pg from 'pg';
+import { buildApp } from '#app';
+import { createDatabase } from '#db/client';
+import { createPool } from '#db/pool';
+import { LicenseAdminService } from '#modules/license/license-admin.service';
+import { licenseRepository } from '#modules/license/license.repository';
+import { LicenseService } from '#modules/license/license.service';
+import { createTokenSigner } from '#modules/license/license-token';
+
+export const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  'postgres://wbplugins:wbplugins_dev@localhost:5433/wbplugins_test';
+
+const TOKEN_TTL_SECONDS = 600;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const deviceA = fakeDeviceHash('device-a');
+export const deviceB = fakeDeviceHash('device-b');
+
+export function fakeDeviceHash(seed: string): string {
+  return createHash('sha256').update(seed).digest('hex');
+}
+
+export function daysFromNow(days: number): Date {
+  return new Date(Date.now() + days * DAY_MS);
+}
+
+export interface TestContext {
+  pool: pg.Pool;
+  publicKeyPem: string;
+  licenseService: LicenseService;
+  adminService: LicenseAdminService;
+  buildTestApp: (options?: { rateLimitMax?: number }) => Promise<FastifyInstance>;
+  reset: () => Promise<void>;
+  close: () => Promise<void>;
+}
+
+export async function createTestContext(): Promise<TestContext> {
+  const now = () => new Date();
+  const pool = createPool(TEST_DATABASE_URL);
+  const db = createDatabase(pool);
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519', {
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+  });
+  const signToken = await createTokenSigner(privateKey, TOKEN_TTL_SECONDS, now);
+  const licenseService = new LicenseService({ db, repo: licenseRepository, signToken, now });
+  const adminService = new LicenseAdminService({ db, repo: licenseRepository, now });
+
+  return {
+    pool,
+    publicKeyPem: publicKey,
+    licenseService,
+    adminService,
+    buildTestApp: ({ rateLimitMax = 10_000 } = {}) =>
+      buildApp({
+        licenseService,
+        pingDatabase: async () => {
+          await pool.query('SELECT 1');
+        },
+        rateLimitMax,
+        trustProxy: false,
+        logger: false,
+      }),
+    reset: async () => {
+      await pool.query('TRUNCATE licenses, activations, audit_log RESTART IDENTITY CASCADE');
+    },
+    close: () => pool.end(),
+  };
+}

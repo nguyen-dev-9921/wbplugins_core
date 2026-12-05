@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+const DatabaseEnvSchema = z.object({
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+});
+
+const ServerEnvSchema = DatabaseEnvSchema.extend({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().min(1).default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
+  TOKEN_PRIVATE_KEY: z.string().min(1),
+  TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
+  TRUST_PROXY: z.stringbool().default(false),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+});
+
+export type DatabaseEnv = z.infer<typeof DatabaseEnvSchema>;
+export type ServerEnv = z.infer<typeof ServerEnvSchema>;
+
+function parseEnv<T extends z.ZodType>(schema: T, source: NodeJS.ProcessEnv): z.infer<T> {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    throw new Error(`Biến môi trường không hợp lệ:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}
+
+export function loadDatabaseEnv(source: NodeJS.ProcessEnv = process.env): DatabaseEnv {
+  return parseEnv(DatabaseEnvSchema, source);
+}
+
+export function loadServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
+  return parseEnv(ServerEnvSchema, source);
+}
