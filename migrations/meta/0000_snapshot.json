@@ -1,5 +1,5 @@
 {
-  "id": "64fef06d-9589-475c-b278-0b24332c5623",
+  "id": "e911c65a-bd44-473b-b06f-c16e62de9e52",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -187,17 +187,17 @@
             "cycle": false
           }
         },
-        "key_hash": {
-          "name": "key_hash",
+        "key": {
+          "name": "key",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "key_hint": {
-          "name": "key_hint",
+        "identity": {
+          "name": "identity",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "status": {
           "name": "status",
@@ -230,11 +230,18 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "licenses_key_hash_key": {
-          "name": "licenses_key_hash_key",
+        "licenses_key_key": {
+          "name": "licenses_key_key",
           "nullsNotDistinct": false,
           "columns": [
-            "key_hash"
+            "key"
+          ]
+        },
+        "licenses_identity_key": {
+          "name": "licenses_identity_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "identity"
           ]
         }
       },

@@ -2,7 +2,7 @@ import { ErrorCode } from '#errors/error-codes';
 import type { Database, Queryable } from '#db/client';
 import type { AuditAction } from '#db/schema';
 import { AppError } from '#errors/app-error';
-import { hashLicenseKey } from './license-key';
+import { normalizeLicenseKey } from './license-key';
 import type { SignLicenseToken } from './license-token';
 import type { LicenseRepository, LicenseRow } from './license.repository';
 
@@ -48,7 +48,7 @@ export class LicenseService {
   async activate(input: ActivateInput, meta: RequestMeta): Promise<LicenseGrant> {
     const { db, repo } = this.#deps;
     const check = await db.transaction(async (tx) => {
-      const license = await repo.findByKeyHash(tx, hashLicenseKey(input.key), { forUpdate: true });
+      const license = await repo.findByKey(tx, normalizeLicenseKey(input.key), { forUpdate: true });
       const usable = this.#checkUsable(license);
       const result = usable.ok ? await this.#bindDevice(tx, usable.license, input) : usable;
       await this.#audit(tx, 'activate', result, input.deviceHash, meta);
@@ -59,7 +59,7 @@ export class LicenseService {
 
   async validate(input: DeviceCheckInput): Promise<LicenseGrant> {
     const { db, repo } = this.#deps;
-    const license = await repo.findByKeyHash(db, hashLicenseKey(input.key), { forUpdate: false });
+    const license = await repo.findByKey(db, normalizeLicenseKey(input.key), { forUpdate: false });
     const usable = this.#checkUsable(license);
     const check = usable.ok
       ? await this.#matchDevice(db, usable.license, input.deviceHash)
@@ -70,7 +70,7 @@ export class LicenseService {
   async deactivate(input: DeviceCheckInput, meta: RequestMeta): Promise<void> {
     const { db, repo } = this.#deps;
     const check = await db.transaction(async (tx) => {
-      const license = await repo.findByKeyHash(tx, hashLicenseKey(input.key), { forUpdate: true });
+      const license = await repo.findByKey(tx, normalizeLicenseKey(input.key), { forUpdate: true });
       const result = license
         ? await this.#unbindDevice(tx, license, input.deviceHash)
         : fail(ErrorCode.LICENSE_INVALID, null);

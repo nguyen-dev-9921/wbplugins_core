@@ -29,8 +29,8 @@ export const licenses = pgTable(
   'licenses',
   {
     id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
-    keyHash: text('key_hash').notNull().unique('licenses_key_hash_key'),
-    keyHint: text('key_hint').notNull(),
+    key: text('key').notNull().unique('licenses_key_key'),
+    identity: text('identity').unique('licenses_identity_key'),
     status: text('status', { enum: LICENSE_STATUSES }).notNull().default('active'),
     expiresAt: timestamptz('expires_at').notNull(),
     note: text('note'),

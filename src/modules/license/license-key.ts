@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 export const LICENSE_KEY_PREFIX = 'WBP';
 export const LICENSE_KEY_GROUP_COUNT = 4;
@@ -30,7 +30,6 @@ export function isLicenseKeyFormat(key: string): boolean {
 }
 
 const BITS_PER_CHAR = 5;
-const KEY_HINT_LENGTH = 4;
 const RANDOM_BYTES = (BODY_LENGTH * BITS_PER_CHAR) / 8;
 
 export function generateLicenseKey(): string {
@@ -46,12 +45,4 @@ export function generateLicenseKey(): string {
     }
   }
   return formatLicenseKey(body);
-}
-
-export function hashLicenseKey(key: string): string {
-  return createHash('sha256').update(normalizeLicenseKey(key)).digest('hex');
-}
-
-export function licenseKeyHint(key: string): string {
-  return normalizeLicenseKey(key).slice(-KEY_HINT_LENGTH);
 }

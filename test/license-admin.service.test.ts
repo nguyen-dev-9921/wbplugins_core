@@ -18,14 +18,44 @@ beforeEach(async () => {
 });
 
 describe('LicenseAdminService', () => {
-  it('create trả key đúng định dạng đúng một lần và lưu hint', async () => {
+  it('create lưu key đúng định dạng', async () => {
     const created = await ctx.adminService.create({ expiresAt: daysFromNow(30), note: 'Shop A' });
     expect(isLicenseKeyFormat(created.key)).toBe(true);
 
     const [license] = await ctx.adminService.list();
-    expect(license?.keyHint).toBe(created.key.slice(-4));
+    expect(license?.key).toBe(created.key);
+    expect(license?.identity).toBeNull();
     expect(license?.note).toBe('Shop A');
     expect(license?.activation).toBeNull();
+  });
+
+  it('findByIdentity tìm đúng key, không phân biệt hoa thường', async () => {
+    const expiresAt = daysFromNow(30);
+    const mine = await ctx.adminService.create({ expiresAt, note: null, identity: 'Shop_A' });
+    await ctx.adminService.create({ expiresAt, note: null, identity: 'other@example.com' });
+
+    const found = await ctx.adminService.findByIdentity(' shop_a ');
+    expect(found.map((license) => license.key)).toEqual([mine.key]);
+  });
+
+  it('identity đã dùng → 1006 và không tạo thêm key', async () => {
+    const expiresAt = daysFromNow(30);
+    await ctx.adminService.create({ expiresAt, note: null, identity: 'shop_a' });
+
+    await expect(
+      ctx.adminService.create({ expiresAt, note: null, identity: 'SHOP_A' }),
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof AppError && error.code === ErrorCode.LICENSE_IDENTITY_TAKEN,
+    );
+    expect(await ctx.adminService.list()).toHaveLength(1);
+  });
+
+  it('nhiều key không có identity vẫn tạo được', async () => {
+    const expiresAt = daysFromNow(30);
+    await ctx.adminService.create({ expiresAt, note: null });
+    await ctx.adminService.create({ expiresAt, note: null });
+    expect(await ctx.adminService.list()).toHaveLength(2);
   });
 
   it('extend cộng từ ngày hết hạn hiện tại nếu key còn hạn', async () => {

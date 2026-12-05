@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  generateLicenseKey,
-  hashLicenseKey,
-  isLicenseKeyFormat,
-  licenseKeyHint,
-  normalizeLicenseKey,
-} from './license-key';
+import { generateLicenseKey, isLicenseKeyFormat, normalizeLicenseKey } from './license-key';
 
 describe('generateLicenseKey', () => {
   it('sinh key đúng định dạng WBP-XXXX-XXXX-XXXX-XXXX', () => {
@@ -31,23 +25,5 @@ describe('normalizeLicenseKey', () => {
 
   it('key sai độ dài không thành key hợp lệ', () => {
     expect(isLicenseKeyFormat(normalizeLicenseKey('WBP-ABCD'))).toBe(false);
-  });
-});
-
-describe('hashLicenseKey', () => {
-  it('cùng một key gõ theo hai cách cho cùng hash', () => {
-    expect(hashLicenseKey('wbp-abcd-efgh-jkmn-pqrs')).toBe(hashLicenseKey('WBPABCDEFGHJKMNPQRS'));
-  });
-
-  it('hash không chứa key gốc', () => {
-    const key = generateLicenseKey();
-    expect(hashLicenseKey(key)).not.toContain(key.slice(4, 8));
-    expect(hashLicenseKey(key)).toMatch(/^[0-9a-f]{64}$/);
-  });
-});
-
-describe('licenseKeyHint', () => {
-  it('lấy 4 ký tự cuối', () => {
-    expect(licenseKeyHint('WBP-ABCD-EFGH-JKMN-PQRS')).toBe('PQRS');
   });
 });

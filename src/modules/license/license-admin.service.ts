@@ -3,7 +3,7 @@ import type { Database, Queryable } from '#db/client';
 import type { AuditAction } from '#db/schema';
 import { AppError } from '#errors/app-error';
 import { addMonths, laterOf } from '#lib/dates';
-import { generateLicenseKey, hashLicenseKey, licenseKeyHint } from './license-key';
+import { generateLicenseKey } from './license-key';
 import type { LicenseRepository, LicenseRow, LicenseWithActivation } from './license.repository';
 
 export interface LicenseAdminServiceDeps {
@@ -15,12 +15,17 @@ export interface LicenseAdminServiceDeps {
 export interface CreateLicenseInput {
   expiresAt: Date;
   note: string | null;
+  identity?: string | null;
 }
 
 export interface CreatedLicense {
   id: number;
   key: string;
   expiresAt: Date;
+}
+
+function normalizeIdentity(identity: string): string {
+  return identity.trim().toLowerCase();
 }
 
 export class LicenseAdminService {
@@ -34,12 +39,13 @@ export class LicenseAdminService {
     const { db, repo } = this.#deps;
     const key = generateLicenseKey();
     const license = await db.transaction(async (tx) => {
-      const inserted = await repo.insertLicense(tx, {
-        keyHash: hashLicenseKey(key),
-        keyHint: licenseKeyHint(key),
+      const inserted = await repo.insertLicenseIfIdentityFree(tx, {
+        key,
+        identity: input.identity ? normalizeIdentity(input.identity) : null,
         expiresAt: input.expiresAt,
         note: input.note,
       });
+      if (!inserted) throw new AppError(ErrorCode.LICENSE_IDENTITY_TAKEN);
       await this.#audit(tx, inserted.id, 'admin_create');
       return inserted;
     });
@@ -69,6 +75,10 @@ export class LicenseAdminService {
 
   async list(): Promise<LicenseWithActivation[]> {
     return this.#deps.repo.listWithActivation(this.#deps.db);
+  }
+
+  async findByIdentity(identity: string): Promise<LicenseWithActivation[]> {
+    return this.#deps.repo.listWithActivation(this.#deps.db, normalizeIdentity(identity));
   }
 
   async #changeLicense<T>(
