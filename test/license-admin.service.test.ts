@@ -26,7 +26,7 @@ describe('LicenseAdminService', () => {
     expect(license?.key).toBe(created.key);
     expect(license?.identity).toBeNull();
     expect(license?.note).toBe('Shop A');
-    expect(license?.activation).toBeNull();
+    expect(license).toMatchObject({ maxDevices: 1, maxShops: 1, usedDevices: 0, usedShops: 0 });
   });
 
   it('findByIdentity tìm đúng key, không phân biệt hoa thường', async () => {
@@ -79,7 +79,9 @@ describe('LicenseAdminService', () => {
       { ip: null },
     );
     const [license] = await ctx.adminService.list();
-    expect(license?.activation).toMatchObject({ deviceHash: deviceA, deviceName: 'PC-A' });
+    expect(license?.usedDevices).toBe(1);
+    const devices = await ctx.adminService.devices(created.id);
+    expect(devices).toMatchObject([{ deviceHash: deviceA, deviceName: 'PC-A', shopCount: 0 }]);
   });
 
   it('thao tác với id không tồn tại → 1001', async () => {

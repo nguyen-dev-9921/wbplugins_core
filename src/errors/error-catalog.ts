@@ -11,7 +11,7 @@ export const errorCatalog: Record<ErrorCode, ErrorCatalogEntry> = {
   [ErrorCode.LICENSE_REVOKED]: { httpStatus: 403, message: 'License has been revoked' },
   [ErrorCode.LICENSE_OTHER_DEVICE]: {
     httpStatus: 409,
-    message: 'License is activated on another device',
+    message: 'License has no free device slot',
   },
   [ErrorCode.LICENSE_NOT_ACTIVATED]: {
     httpStatus: 403,
@@ -21,6 +21,7 @@ export const errorCatalog: Record<ErrorCode, ErrorCatalogEntry> = {
     httpStatus: 409,
     message: 'Identity is already used by another license',
   },
+  [ErrorCode.SHOP_LIMIT_REACHED]: { httpStatus: 409, message: 'License has no free shop slot' },
   [ErrorCode.REQUEST_INVALID]: { httpStatus: 400, message: 'Request is invalid' },
   [ErrorCode.ROUTE_NOT_FOUND]: { httpStatus: 404, message: 'Route not found' },
   [ErrorCode.RATE_LIMITED]: { httpStatus: 429, message: 'Too many requests' },

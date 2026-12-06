@@ -1,25 +1,28 @@
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { ErrorCode } from './errors/error-codes';
 import { AppError } from './errors/app-error';
 import { errorHandler, notFoundHandler } from './http/error-handler';
 import { registerLicenseRoutes } from './modules/license/license.routes';
 import type { LicenseService } from './modules/license/license.service';
+import { registerShopRoutes } from './modules/shop/shop.routes';
+import type { ShopService } from './modules/shop/shop.service';
 
 const BODY_LIMIT_BYTES = 16 * 1024;
 const RATE_LIMIT_WINDOW = '1 minute';
 
 export interface AppDeps {
   licenseService: LicenseService;
+  shopService: ShopService;
   pingDatabase: () => Promise<void>;
   rateLimitMax: number;
   trustProxy: boolean;
-  logger: FastifyServerOptions['logger'];
+  logger: FastifyBaseLogger | false;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: deps.logger,
+    ...(deps.logger ? { loggerInstance: deps.logger } : { logger: false }),
     trustProxy: deps.trustProxy,
     bodyLimit: BODY_LIMIT_BYTES,
   });
@@ -39,6 +42,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   registerLicenseRoutes(app, deps.licenseService);
+  registerShopRoutes(app, deps.shopService);
 
   return app;
 }

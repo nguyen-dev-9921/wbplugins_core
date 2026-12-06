@@ -9,8 +9,8 @@ import {
 
 const KEY_MAX_LENGTH = 64;
 
-const licenseKey = z.string().min(1).max(KEY_MAX_LENGTH);
-const deviceHash = z.string().regex(DEVICE_HASH_PATTERN);
+export const licenseKey = z.string().min(1).max(KEY_MAX_LENGTH);
+export const deviceHash = z.string().regex(DEVICE_HASH_PATTERN);
 const deviceName = z.string().trim().min(1).max(DEVICE_NAME_MAX_LENGTH);
 
 export const activateBodySchema = z.object({

@@ -6,6 +6,9 @@ export interface LicenseTokenInput {
   licenseId: string;
   deviceHash: string;
   licenseExpiresAt: Date;
+  maxShops: number;
+  usedShops: number;
+  shops: string[];
 }
 
 export type SignLicenseToken = (input: LicenseTokenInput) => Promise<string>;
@@ -21,10 +24,10 @@ export async function createTokenSigner(
 ): Promise<SignLicenseToken> {
   const privateKey = await importPKCS8(privateKeyPem, TOKEN_ALGORITHM);
 
-  return async ({ licenseId, deviceHash, licenseExpiresAt }) => {
+  return async ({ licenseId, deviceHash, licenseExpiresAt, ...limits }) => {
     const issuedAt = toEpochSeconds(now());
     const licenseExpiry = toEpochSeconds(licenseExpiresAt);
-    return new SignJWT({ dev: deviceHash, lexp: licenseExpiry })
+    return new SignJWT({ dev: deviceHash, lexp: licenseExpiry, ...limits })
       .setProtectedHeader({ alg: TOKEN_ALGORITHM, typ: 'JWT' })
       .setSubject(licenseId)
       .setIssuer(TOKEN_ISSUER)

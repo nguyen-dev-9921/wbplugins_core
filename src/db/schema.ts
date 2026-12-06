@@ -6,6 +6,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
 } from 'drizzle-orm/pg-core';
@@ -18,6 +19,9 @@ const AUDIT_ACTIONS = [
   'admin_extend',
   'admin_revoke',
   'admin_reset_device',
+  'admin_limits',
+  'shop_register',
+  'shop_release',
 ] as const;
 
 export type LicenseStatus = (typeof LICENSE_STATUSES)[number];
@@ -34,25 +38,52 @@ export const licenses = pgTable(
     status: text('status', { enum: LICENSE_STATUSES }).notNull().default('active'),
     expiresAt: timestamptz('expires_at').notNull(),
     note: text('note'),
+    maxDevices: integer('max_devices').notNull().default(1),
+    maxShops: integer('max_shops').notNull().default(1),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
-  (table) => [check('licenses_status_check', sql`${table.status} IN ('active', 'revoked')`)],
+  (table) => [
+    check('licenses_status_check', sql`${table.status} IN ('active', 'revoked')`),
+    check('licenses_limits_check', sql`${table.maxDevices} >= 1 AND ${table.maxShops} >= 1`),
+  ],
 );
 
 export const activations = pgTable(
   'activations',
   {
-    licenseId: bigint('license_id', { mode: 'number' }).primaryKey(),
+    licenseId: bigint('license_id', { mode: 'number' }).notNull(),
     deviceHash: text('device_hash').notNull(),
     deviceName: text('device_name').notNull(),
     activatedAt: timestamptz('activated_at').notNull().defaultNow(),
     lastSeenAt: timestamptz('last_seen_at').notNull().defaultNow(),
   },
   (table) => [
+    primaryKey({ name: 'activations_pkey', columns: [table.licenseId, table.deviceHash] }),
     foreignKey({
       name: 'activations_license_id_fkey',
       columns: [table.licenseId],
       foreignColumns: [licenses.id],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const licenseShops = pgTable(
+  'license_shops',
+  {
+    licenseId: bigint('license_id', { mode: 'number' }).notNull(),
+    shopHash: text('shop_hash').notNull(),
+    deviceHash: text('device_hash').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'license_shops_pkey',
+      columns: [table.licenseId, table.shopHash, table.deviceHash],
+    }),
+    foreignKey({
+      name: 'license_shops_activation_fkey',
+      columns: [table.licenseId, table.deviceHash],
+      foreignColumns: [activations.licenseId, activations.deviceHash],
     }).onDelete('cascade'),
   ],
 );

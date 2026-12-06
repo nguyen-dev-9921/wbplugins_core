@@ -6,6 +6,10 @@ import { errorCatalog } from '#errors/error-catalog';
 const HTTP_BAD_REQUEST = 400;
 const HTTP_SERVER_ERROR = 500;
 
+function requestContext(request: FastifyRequest, fields: object): object {
+  return { method: request.method, url: request.url, ...fields };
+}
+
 export function sendError(
   reply: FastifyReply,
   code: ErrorCode,
@@ -21,20 +25,20 @@ export function errorHandler(
   reply: FastifyReply,
 ): FastifyReply {
   if (error instanceof AppError) {
-    request.log.info({ errorCode: error.code }, 'request rejected');
+    request.log.warn(requestContext(request, { errorCode: error.code }), 'request rejected');
     return sendError(reply, error.code, error.message);
   }
 
   const status = error.statusCode ?? HTTP_SERVER_ERROR;
   if (status >= HTTP_BAD_REQUEST && status < HTTP_SERVER_ERROR) {
-    request.log.info(
-      { errorCode: ErrorCode.REQUEST_INVALID, fastifyCode: error.code },
+    request.log.warn(
+      requestContext(request, { errorCode: ErrorCode.REQUEST_INVALID, fastifyCode: error.code }),
       'bad request',
     );
     return sendError(reply, ErrorCode.REQUEST_INVALID, error.message);
   }
 
-  request.log.error({ err: error }, 'unhandled error');
+  request.log.error(requestContext(request, { err: error }), 'unhandled error');
   return sendError(reply, ErrorCode.SERVER_ERROR);
 }
 
