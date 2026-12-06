@@ -6,7 +6,7 @@ import { activateBodySchema, deactivateBodySchema, validateBodySchema } from './
 
 const HTTP_NO_CONTENT = 204;
 
-function toGrantResponse(grant: LicenseGrant): LicenseGrantResponse {
+export function toGrantResponse(grant: LicenseGrant): LicenseGrantResponse {
   return { token: grant.token, expiresAt: grant.licenseExpiresAt.toISOString() };
 }
 

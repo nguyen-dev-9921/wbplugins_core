@@ -1,23 +1,16 @@
-import type { FastifyServerOptions } from 'fastify';
+import pino, { type Logger } from 'pino';
 import { buildApp } from './app';
-import { loadServerEnv, type ServerEnv } from './config/env';
+import { loadLogEnv, loadServerEnv } from './config/env';
 import { createDatabase } from './db/client';
 import { createPool } from './db/pool';
+import { buildLoggerOptions } from './logging/logger-options';
 import { licenseRepository } from './modules/license/license.repository';
 import { LicenseService } from './modules/license/license.service';
 import { createTokenSigner, decodeBase64Pem } from './modules/license/license-token';
+import { shopRepository } from './modules/shop/shop.repository';
+import { ShopService } from './modules/shop/shop.service';
 
-const LOG_REDACT_PATHS = ['req.headers.authorization', '*.key', '*.token', '*.deviceHash'];
-
-function loggerOptions(env: ServerEnv): FastifyServerOptions['logger'] {
-  return {
-    level: env.LOG_LEVEL,
-    redact: LOG_REDACT_PATHS,
-    ...(env.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : {}),
-  };
-}
-
-async function main(): Promise<void> {
+async function main(logger: Logger): Promise<void> {
   const env = loadServerEnv();
   const now = () => new Date();
   const pool = createPool(env.DATABASE_URL);
@@ -27,19 +20,22 @@ async function main(): Promise<void> {
     now,
   );
 
+  const licenseService = new LicenseService({
+    db: createDatabase(pool),
+    repo: licenseRepository,
+    shopRepo: shopRepository,
+    signToken,
+    now,
+  });
   const app = await buildApp({
-    licenseService: new LicenseService({
-      db: createDatabase(pool),
-      repo: licenseRepository,
-      signToken,
-      now,
-    }),
+    licenseService,
+    shopService: new ShopService({ licenses: licenseService, repo: shopRepository }),
     pingDatabase: async () => {
       await pool.query('SELECT 1');
     },
     rateLimitMax: env.RATE_LIMIT_MAX,
     trustProxy: env.TRUST_PROXY,
-    logger: loggerOptions(env),
+    logger,
   });
 
   const shutdown = async (signal: string) => {
@@ -53,7 +49,12 @@ async function main(): Promise<void> {
   await app.listen({ host: env.HOST, port: env.PORT });
 }
 
-main().catch((error: unknown) => {
-  console.error(error);
+function reportFatal(logger: Logger, error: unknown): never {
+  logger.fatal({ err: error }, 'fatal error');
   process.exit(1);
-});
+}
+
+const logger = pino(buildLoggerOptions(loadLogEnv()));
+process.on('uncaughtException', (error) => reportFatal(logger, error));
+process.on('unhandledRejection', (reason) => reportFatal(logger, reason));
+main(logger).catch((error: unknown) => reportFatal(logger, error));

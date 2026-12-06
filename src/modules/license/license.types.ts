@@ -36,6 +36,9 @@ export interface LicenseTokenClaims {
   sub: string;
   dev: string;
   lexp: number;
+  maxShops: number;
+  usedShops: number;
+  shops: string[];
   iss: typeof TOKEN_ISSUER;
   aud: typeof TOKEN_AUDIENCE;
   iat: number;

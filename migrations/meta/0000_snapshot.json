@@ -1,5 +1,5 @@
 {
-  "id": "e911c65a-bd44-473b-b06f-c16e62de9e52",
+  "id": "cc0beb5e-0968-411f-98e3-799b7cf2dc76",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -11,7 +11,7 @@
         "license_id": {
           "name": "license_id",
           "type": "bigint",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true
         },
         "device_hash": {
@@ -57,7 +57,15 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "activations_pkey": {
+          "name": "activations_pkey",
+          "columns": [
+            "license_id",
+            "device_hash"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -166,6 +174,69 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.license_shops": {
+      "name": "license_shops",
+      "schema": "",
+      "columns": {
+        "license_id": {
+          "name": "license_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "shop_hash": {
+          "name": "shop_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_hash": {
+          "name": "device_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "license_shops_activation_fkey": {
+          "name": "license_shops_activation_fkey",
+          "tableFrom": "license_shops",
+          "tableTo": "activations",
+          "columnsFrom": [
+            "license_id",
+            "device_hash"
+          ],
+          "columnsTo": [
+            "license_id",
+            "device_hash"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "license_shops_pkey": {
+          "name": "license_shops_pkey",
+          "columns": [
+            "license_id",
+            "shop_hash",
+            "device_hash"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.licenses": {
       "name": "licenses",
       "schema": "",
@@ -218,6 +289,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "max_devices": {
+          "name": "max_devices",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "max_shops": {
+          "name": "max_shops",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -250,6 +335,10 @@
         "licenses_status_check": {
           "name": "licenses_status_check",
           "value": "\"licenses\".\"status\" IN ('active', 'revoked')"
+        },
+        "licenses_limits_check": {
+          "name": "licenses_limits_check",
+          "value": "\"licenses\".\"max_devices\" >= 1 AND \"licenses\".\"max_shops\" >= 1"
         }
       },
       "isRLSEnabled": false

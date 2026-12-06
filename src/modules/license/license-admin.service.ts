@@ -3,16 +3,23 @@ import type { Database, Queryable } from '#db/client';
 import type { AuditAction } from '#db/schema';
 import { AppError } from '#errors/app-error';
 import { addMonths, laterOf } from '#lib/dates';
+import type { ShopRepository } from '#modules/shop/shop.repository';
 import { generateLicenseKey } from './license-key';
-import type { LicenseRepository, LicenseRow, LicenseWithActivation } from './license.repository';
+import type {
+  ActivationRow,
+  LicenseLimits,
+  LicenseRepository,
+  LicenseRow,
+} from './license.repository';
 
 export interface LicenseAdminServiceDeps {
   db: Database;
   repo: LicenseRepository;
+  shopRepo: ShopRepository;
   now: () => Date;
 }
 
-export interface CreateLicenseInput {
+export interface CreateLicenseInput extends Partial<LicenseLimits> {
   expiresAt: Date;
   note: string | null;
   identity?: string | null;
@@ -23,6 +30,17 @@ export interface CreatedLicense {
   key: string;
   expiresAt: Date;
 }
+
+export interface LicenseSummary extends LicenseRow {
+  usedDevices: number;
+  usedShops: number;
+}
+
+export interface LicenseDevice extends ActivationRow {
+  shopCount: number;
+}
+
+const DEFAULT_LIMIT = 1;
 
 function normalizeIdentity(identity: string): string {
   return identity.trim().toLowerCase();
@@ -44,6 +62,8 @@ export class LicenseAdminService {
         identity: input.identity ? normalizeIdentity(input.identity) : null,
         expiresAt: input.expiresAt,
         note: input.note,
+        maxDevices: input.maxDevices ?? DEFAULT_LIMIT,
+        maxShops: input.maxShops ?? DEFAULT_LIMIT,
       });
       if (!inserted) throw new AppError(ErrorCode.LICENSE_IDENTITY_TAKEN);
       await this.#audit(tx, inserted.id, 'admin_create');
@@ -67,18 +87,56 @@ export class LicenseAdminService {
     });
   }
 
-  async resetDevice(id: number): Promise<boolean> {
-    return this.#changeLicense(id, 'admin_reset_device', (tx) =>
-      this.#deps.repo.deleteActivation(tx, id),
+  async setLimits(id: number, changes: Partial<LicenseLimits>): Promise<LicenseRow> {
+    return this.#changeLicense(id, 'admin_limits', async (tx, license) => {
+      const limits = {
+        maxDevices: changes.maxDevices ?? license.maxDevices,
+        maxShops: changes.maxShops ?? license.maxShops,
+      };
+      await this.#deps.repo.updateLimits(tx, id, limits);
+      return { ...license, ...limits };
+    });
+  }
+
+  async resetDevice(id: number, devicePrefix?: string): Promise<boolean> {
+    return this.#changeLicense(id, 'admin_reset_device', async (tx) => {
+      const { repo } = this.#deps;
+      const devices = await repo.listActivations(tx, id);
+      const targets = devices.filter((device) => device.deviceHash.startsWith(devicePrefix ?? ''));
+      for (const device of targets) await repo.deleteActivation(tx, id, device.deviceHash);
+      return targets.length > 0;
+    });
+  }
+
+  async devices(id: number): Promise<LicenseDevice[]> {
+    const { db, repo, shopRepo } = this.#deps;
+    const activations = await repo.listActivations(db, id);
+    return Promise.all(
+      activations.map(async (activation) => {
+        const shops = await shopRepo.listForDevice(db, id, activation.deviceHash);
+        return { ...activation, shopCount: shops.length };
+      }),
     );
   }
 
-  async list(): Promise<LicenseWithActivation[]> {
-    return this.#deps.repo.listWithActivation(this.#deps.db);
+  async list(): Promise<LicenseSummary[]> {
+    return this.#summarize(await this.#deps.repo.list(this.#deps.db));
   }
 
-  async findByIdentity(identity: string): Promise<LicenseWithActivation[]> {
-    return this.#deps.repo.listWithActivation(this.#deps.db, normalizeIdentity(identity));
+  async findByIdentity(identity: string): Promise<LicenseSummary[]> {
+    const { db, repo } = this.#deps;
+    return this.#summarize(await repo.list(db, normalizeIdentity(identity)));
+  }
+
+  async #summarize(licenses: LicenseRow[]): Promise<LicenseSummary[]> {
+    const { db, repo, shopRepo } = this.#deps;
+    return Promise.all(
+      licenses.map(async (license) => ({
+        ...license,
+        usedDevices: await repo.countActivations(db, license.id),
+        usedShops: await shopRepo.countUsed(db, license.id),
+      })),
+    );
   }
 
   async #changeLicense<T>(
