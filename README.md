@@ -31,9 +31,10 @@ npm run migrate
 ## Admin
 
 ```bash
-npm run admin -- create --months 1 --note "Shop A"   # in key một lần duy nhất
+npm run admin -- create --months 1 --identity khach@example.com --note "Shop A"
 npm run admin -- create --expires 2020-01-01         # key đã hết hạn, để thử
 npm run admin -- list
+npm run admin -- find --identity khach@example.com    # tìm lại key cho khách
 npm run admin -- extend <id> --months 1
 npm run admin -- revoke <id>
 npm run admin -- reset-device <id>

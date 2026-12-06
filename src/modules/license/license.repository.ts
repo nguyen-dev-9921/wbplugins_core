@@ -4,7 +4,7 @@ import { activations, auditLog, licenses, type LicenseStatus } from '#db/schema'
 
 export type LicenseRow = typeof licenses.$inferSelect;
 export type ActivationRow = typeof activations.$inferSelect;
-export type NewLicense = Pick<LicenseRow, 'keyHash' | 'keyHint' | 'expiresAt' | 'note'>;
+export type NewLicense = Pick<LicenseRow, 'key' | 'identity' | 'expiresAt' | 'note'>;
 export type AuditEntry = Omit<typeof auditLog.$inferSelect, 'id' | 'createdAt'>;
 
 export interface LicenseWithActivation extends LicenseRow {
@@ -12,12 +12,12 @@ export interface LicenseWithActivation extends LicenseRow {
 }
 
 export const licenseRepository = {
-  async findByKeyHash(
+  async findByKey(
     db: Queryable,
-    keyHash: string,
+    key: string,
     options: { forUpdate: boolean },
   ): Promise<LicenseRow | null> {
-    const query = db.select().from(licenses).where(eq(licenses.keyHash, keyHash));
+    const query = db.select().from(licenses).where(eq(licenses.key, key));
     const rows = options.forUpdate ? await query.for('update') : await query;
     return rows[0] ?? null;
   },
@@ -32,10 +32,16 @@ export const licenseRepository = {
     return rows[0] ?? null;
   },
 
-  async insertLicense(db: Queryable, license: NewLicense): Promise<LicenseRow> {
-    const [inserted] = await db.insert(licenses).values(license).returning();
-    if (!inserted) throw new Error('INSERT licenses không trả về dòng nào');
-    return inserted;
+  async insertLicenseIfIdentityFree(
+    db: Queryable,
+    license: NewLicense,
+  ): Promise<LicenseRow | null> {
+    const [inserted] = await db
+      .insert(licenses)
+      .values(license)
+      .onConflictDoNothing({ target: licenses.identity })
+      .returning();
+    return inserted ?? null;
   },
 
   async updateExpiry(db: Queryable, id: number, expiresAt: Date): Promise<void> {
@@ -46,7 +52,7 @@ export const licenseRepository = {
     await db.update(licenses).set({ status }).where(eq(licenses.id, id));
   },
 
-  async listWithActivation(db: Queryable): Promise<LicenseWithActivation[]> {
+  async listWithActivation(db: Queryable, identity?: string): Promise<LicenseWithActivation[]> {
     const rows = await db
       .select({
         license: licenses,
@@ -58,6 +64,7 @@ export const licenseRepository = {
       })
       .from(licenses)
       .leftJoin(activations, eq(activations.licenseId, licenses.id))
+      .where(identity === undefined ? undefined : eq(licenses.identity, identity))
       .orderBy(licenses.id);
     return rows.map(({ license, activation }) => ({ ...license, activation }));
   },

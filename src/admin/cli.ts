@@ -14,16 +14,19 @@ import {
 
 const USAGE = `Cách dùng: npm run admin -- <lệnh> [tham số]
 
-  create --months <n> [--note "<ghi chú>"]       Tạo key mới, có hạn n tháng (in key một lần)
-  create --expires <YYYY-MM-DD> [--note "..."]   Tạo key hết hạn vào ngày cụ thể
+  create --months <n> [--identity <tên>] [--note "..."]   Tạo key mới, có hạn n tháng
+  create --expires <YYYY-MM-DD> [--identity ...] [--note "..."]   Tạo key hết hạn vào ngày cụ thể
   extend <id> --months <n>                       Gia hạn thêm n tháng
   revoke <id>                                    Khóa key
   reset-device <id>                              Gỡ máy đang gắn với key
-  list                                           Liệt kê mọi key`;
+  list                                           Liệt kê mọi key
+  find --identity <tên>                          Tìm key theo identity của khách`;
 
 const MAX_MONTHS = 120;
+const IDENTITY_MAX_LENGTH = 100;
 const monthsSchema = z.coerce.number().int().min(1).max(MAX_MONTHS);
 const idSchema = z.string().regex(/^\d+$/, 'id phải là số').transform(Number);
+const identitySchema = z.string().trim().min(1).max(IDENTITY_MAX_LENGTH);
 const dateSchema = z.iso.date().transform((value) => new Date(`${value}T00:00:00Z`));
 
 class UsageError extends Error {}
@@ -39,15 +42,16 @@ function formatDate(date: Date): string {
 }
 
 function describe(license: LicenseRow): string {
-  return `#${String(license.id)} …${license.keyHint} ${license.status} hết hạn ${formatDate(license.expiresAt)}`;
+  return `#${String(license.id)} ${license.key} ${license.status} hết hạn ${formatDate(license.expiresAt)}`;
 }
 
 function describeRow(license: LicenseWithActivation): string {
   const device = license.activation
     ? `máy "${license.activation.deviceName}" (thấy lần cuối ${license.activation.lastSeenAt.toISOString()})`
     : 'chưa gắn máy';
+  const identity = license.identity ? `, ${license.identity}` : '';
   const note = license.note ? ` — ${license.note}` : '';
-  return `${describe(license)}, ${device}${note}`;
+  return `${describe(license)}, ${device}${identity}${note}`;
 }
 
 async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
@@ -58,6 +62,7 @@ async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
       months: { type: 'string' },
       expires: { type: 'string' },
       note: { type: 'string' },
+      identity: { type: 'string' },
     },
   });
   const [command, rawId] = positionals;
@@ -68,10 +73,13 @@ async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
         values.expires !== undefined
           ? requireValue(dateSchema, values.expires, '--expires')
           : addMonths(new Date(), requireValue(monthsSchema, values.months, '--months'));
-      const created = await admin.create({ expiresAt, note: values.note ?? null });
+      const identity =
+        values.identity === undefined
+          ? null
+          : requireValue(identitySchema, values.identity, '--identity');
+      const created = await admin.create({ expiresAt, identity, note: values.note ?? null });
       console.log(`Đã tạo key #${String(created.id)}, hết hạn ${formatDate(created.expiresAt)}:`);
       console.log(`\n  ${created.key}\n`);
-      console.log('Key chỉ hiện một lần. Lưu lại và gửi cho khách.');
       return;
     }
     case 'extend': {
@@ -97,6 +105,16 @@ async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
       const licenses = await admin.list();
       console.log(
         licenses.length === 0 ? 'Chưa có key nào.' : licenses.map(describeRow).join('\n'),
+      );
+      return;
+    }
+    case 'find': {
+      const identity = requireValue(identitySchema, values.identity, '--identity');
+      const licenses = await admin.findByIdentity(identity);
+      console.log(
+        licenses.length === 0
+          ? `Không có key nào của ${identity}.`
+          : licenses.map(describeRow).join('\n'),
       );
       return;
     }

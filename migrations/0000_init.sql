@@ -18,13 +18,14 @@ CREATE TABLE "audit_log" (
 --> statement-breakpoint
 CREATE TABLE "licenses" (
 	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "licenses_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
-	"key_hash" text NOT NULL,
-	"key_hint" text NOT NULL,
+	"key" text NOT NULL,
+	"identity" text,
 	"status" text DEFAULT 'active' NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"note" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "licenses_key_hash_key" UNIQUE("key_hash"),
+	CONSTRAINT "licenses_key_key" UNIQUE("key"),
+	CONSTRAINT "licenses_identity_key" UNIQUE("identity"),
 	CONSTRAINT "licenses_status_check" CHECK ("licenses"."status" IN ('active', 'revoked'))
 );
 --> statement-breakpoint

@@ -17,6 +17,10 @@ export const errorCatalog: Record<ErrorCode, ErrorCatalogEntry> = {
     httpStatus: 403,
     message: 'License is not activated on this device',
   },
+  [ErrorCode.LICENSE_IDENTITY_TAKEN]: {
+    httpStatus: 409,
+    message: 'Identity is already used by another license',
+  },
   [ErrorCode.REQUEST_INVALID]: { httpStatus: 400, message: 'Request is invalid' },
   [ErrorCode.ROUTE_NOT_FOUND]: { httpStatus: 404, message: 'Route not found' },
   [ErrorCode.RATE_LIMITED]: { httpStatus: 429, message: 'Too many requests' },

@@ -172,12 +172,11 @@ describe('deactivate và reset máy', () => {
 });
 
 describe('lưu trữ', () => {
-  it('DB không chứa key gốc ở bất kỳ bảng nào', async () => {
+  it('key không lọt vào bảng máy và nhật ký', async () => {
     const key = await createKey();
     await activate(key, deviceA);
     const { rows } = await ctx.pool.query<{ dump: string }>(
       `SELECT concat_ws('|',
-         (SELECT string_agg(l::text, '|') FROM licenses l),
          (SELECT string_agg(a::text, '|') FROM activations a),
          (SELECT string_agg(g::text, '|') FROM audit_log g)) AS dump`,
     );
