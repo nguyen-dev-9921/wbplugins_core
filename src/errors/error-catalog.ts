@@ -26,4 +26,5 @@ export const errorCatalog: Record<ErrorCode, ErrorCatalogEntry> = {
   [ErrorCode.ROUTE_NOT_FOUND]: { httpStatus: 404, message: 'Route not found' },
   [ErrorCode.RATE_LIMITED]: { httpStatus: 429, message: 'Too many requests' },
   [ErrorCode.SERVER_ERROR]: { httpStatus: 500, message: 'Internal server error' },
+  [ErrorCode.LEAD_NOT_DELIVERED]: { httpStatus: 502, message: 'Lead could not be delivered' },
 };

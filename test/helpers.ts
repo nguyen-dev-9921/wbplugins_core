@@ -1,9 +1,12 @@
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type pg from 'pg';
+import { vi, type Mock } from 'vitest';
 import { buildApp } from '#app';
 import { createDatabase } from '#db/client';
 import { createPool } from '#db/pool';
+import { LeadService } from '#modules/lead/lead.service';
+import type { SendMessage } from '#modules/lead/telegram';
 import { LicenseAdminService } from '#modules/license/license-admin.service';
 import { licenseRepository } from '#modules/license/license.repository';
 import { LicenseService } from '#modules/license/license.service';
@@ -15,6 +18,7 @@ export const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
   'postgres://wbplugins:wbplugins_dev@localhost:5433/wbplugins_test';
 
+export const WEB_ORIGIN = 'https://web.example';
 const TOKEN_TTL_SECONDS = 600;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -36,6 +40,7 @@ export interface TestContext {
   licenseService: LicenseService;
   adminService: LicenseAdminService;
   shopService: ShopService;
+  sendMessage: Mock<SendMessage>;
   buildTestApp: (options?: { rateLimitMax?: number }) => Promise<FastifyInstance>;
   reset: () => Promise<void>;
   close: () => Promise<void>;
@@ -54,6 +59,8 @@ export async function createTestContext(): Promise<TestContext> {
   const licenseService = new LicenseService({ db, ...repos, signToken, now });
   const adminService = new LicenseAdminService({ db, ...repos, now });
   const shopService = new ShopService({ licenses: licenseService, repo: shopRepository });
+  const sendMessage = vi.fn<SendMessage>();
+  const leadService = new LeadService(sendMessage);
 
   return {
     pool,
@@ -61,10 +68,13 @@ export async function createTestContext(): Promise<TestContext> {
     licenseService,
     adminService,
     shopService,
+    sendMessage,
     buildTestApp: ({ rateLimitMax = 10_000 } = {}) =>
       buildApp({
         licenseService,
         shopService,
+        leadService,
+        webOrigin: WEB_ORIGIN,
         pingDatabase: async () => {
           await pool.query('SELECT 1');
         },

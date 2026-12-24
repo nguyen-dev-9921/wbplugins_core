@@ -13,6 +13,7 @@ export const ErrorCode = {
 
   RATE_LIMITED: 9001,
   SERVER_ERROR: 9002,
+  LEAD_NOT_DELIVERED: 9003,
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

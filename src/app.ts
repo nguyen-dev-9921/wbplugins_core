@@ -3,6 +3,8 @@ import rateLimit from '@fastify/rate-limit';
 import { ErrorCode } from './errors/error-codes';
 import { AppError } from './errors/app-error';
 import { errorHandler, notFoundHandler } from './http/error-handler';
+import { registerLeadRoutes } from './modules/lead/lead.routes';
+import type { LeadService } from './modules/lead/lead.service';
 import { registerLicenseRoutes } from './modules/license/license.routes';
 import type { LicenseService } from './modules/license/license.service';
 import { registerShopRoutes } from './modules/shop/shop.routes';
@@ -14,6 +16,8 @@ const RATE_LIMIT_WINDOW = '1 minute';
 export interface AppDeps {
   licenseService: LicenseService;
   shopService: ShopService;
+  leadService: LeadService;
+  webOrigin: string;
   pingDatabase: () => Promise<void>;
   rateLimitMax: number;
   trustProxy: boolean;
@@ -43,6 +47,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   registerLicenseRoutes(app, deps.licenseService);
   registerShopRoutes(app, deps.shopService);
+  registerLeadRoutes(app, deps.leadService, deps.webOrigin);
 
   return app;
 }

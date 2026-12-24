@@ -18,6 +18,9 @@ const ServerEnvSchema = DatabaseEnvSchema.extend(LogEnvSchema.shape).extend({
   TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
   RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(30),
   TRUST_PROXY: z.stringbool().default(false),
+  WEB_ORIGIN: z.url().default('https://mangoplugins.click'),
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_CHAT_ID: z.string().optional(),
 });
 
 export type LogEnv = z.infer<typeof LogEnvSchema>;
