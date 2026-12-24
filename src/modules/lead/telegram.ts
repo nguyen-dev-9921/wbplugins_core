@@ -1,25 +1,20 @@
-const TELEGRAM_API_URL = 'https://api.telegram.org';
-const SEND_TIMEOUT_MS = 10_000;
+export const TELEGRAM_API_URL = 'https://api.telegram.org';
+const CALL_TIMEOUT_MS = 10_000;
 
-export type SendMessage = (text: string) => Promise<boolean>;
+export type CallTelegram = (method: string, payload: object) => Promise<boolean>;
 
-export interface TelegramTarget {
-  token?: string | undefined;
-  chatId?: string | undefined;
-}
-
-export function createTelegramSender(
-  { token, chatId }: TelegramTarget,
+export function createTelegramCaller(
+  token: string | undefined,
   request: typeof fetch = fetch,
-): SendMessage {
-  return async (text) => {
-    if (!token || !chatId) return false;
+): CallTelegram {
+  return async (method, payload) => {
+    if (!token) return false;
     try {
-      const response = await request(`${TELEGRAM_API_URL}/bot${token}/sendMessage`, {
+      const response = await request(`${TELEGRAM_API_URL}/bot${token}/${method}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text }),
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
       });
       return response.ok;
     } catch {

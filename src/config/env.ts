@@ -21,6 +21,7 @@ const ServerEnvSchema = DatabaseEnvSchema.extend(LogEnvSchema.shape).extend({
   WEB_ORIGIN: z.url().default('https://mangoplugins.click'),
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
 });
 
 export type LogEnv = z.infer<typeof LogEnvSchema>;

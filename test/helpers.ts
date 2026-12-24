@@ -6,7 +6,7 @@ import { buildApp } from '#app';
 import { createDatabase } from '#db/client';
 import { createPool } from '#db/pool';
 import { LeadService } from '#modules/lead/lead.service';
-import type { SendMessage } from '#modules/lead/telegram';
+import type { CallTelegram } from '#modules/lead/telegram';
 import { LicenseAdminService } from '#modules/license/license-admin.service';
 import { licenseRepository } from '#modules/license/license.repository';
 import { LicenseService } from '#modules/license/license.service';
@@ -19,6 +19,9 @@ export const TEST_DATABASE_URL =
   'postgres://wbplugins:wbplugins_dev@localhost:5433/wbplugins_test';
 
 export const WEB_ORIGIN = 'https://web.example';
+export const TELEGRAM_CHAT_ID = '42';
+export const TELEGRAM_WEBHOOK_SECRET = 'test-webhook-secret';
+export const TEST_NOW = new Date('2026-12-24T08:20:00Z');
 const TOKEN_TTL_SECONDS = 600;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,7 +43,7 @@ export interface TestContext {
   licenseService: LicenseService;
   adminService: LicenseAdminService;
   shopService: ShopService;
-  sendMessage: Mock<SendMessage>;
+  callTelegram: Mock<CallTelegram>;
   buildTestApp: (options?: { rateLimitMax?: number }) => Promise<FastifyInstance>;
   reset: () => Promise<void>;
   close: () => Promise<void>;
@@ -59,8 +62,12 @@ export async function createTestContext(): Promise<TestContext> {
   const licenseService = new LicenseService({ db, ...repos, signToken, now });
   const adminService = new LicenseAdminService({ db, ...repos, now });
   const shopService = new ShopService({ licenses: licenseService, repo: shopRepository });
-  const sendMessage = vi.fn<SendMessage>();
-  const leadService = new LeadService(sendMessage);
+  const callTelegram = vi.fn<CallTelegram>();
+  const leadService = new LeadService({
+    callTelegram,
+    chatId: TELEGRAM_CHAT_ID,
+    now: () => TEST_NOW,
+  });
 
   return {
     pool,
@@ -68,13 +75,14 @@ export async function createTestContext(): Promise<TestContext> {
     licenseService,
     adminService,
     shopService,
-    sendMessage,
+    callTelegram,
     buildTestApp: ({ rateLimitMax = 10_000 } = {}) =>
       buildApp({
         licenseService,
         shopService,
         leadService,
         webOrigin: WEB_ORIGIN,
+        telegramWebhookSecret: TELEGRAM_WEBHOOK_SECRET,
         pingDatabase: async () => {
           await pool.query('SELECT 1');
         },

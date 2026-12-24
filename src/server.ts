@@ -5,7 +5,7 @@ import { createDatabase } from './db/client';
 import { createPool } from './db/pool';
 import { buildLoggerOptions } from './logging/logger-options';
 import { LeadService } from './modules/lead/lead.service';
-import { createTelegramSender } from './modules/lead/telegram';
+import { createTelegramCaller } from './modules/lead/telegram';
 import { licenseRepository } from './modules/license/license.repository';
 import { LicenseService } from './modules/license/license.service';
 import { createTokenSigner, decodeBase64Pem } from './modules/license/license-token';
@@ -32,10 +32,13 @@ async function main(logger: Logger): Promise<void> {
   const app = await buildApp({
     licenseService,
     shopService: new ShopService({ licenses: licenseService, repo: shopRepository }),
-    leadService: new LeadService(
-      createTelegramSender({ token: env.TELEGRAM_BOT_TOKEN, chatId: env.TELEGRAM_CHAT_ID }),
-    ),
+    leadService: new LeadService({
+      callTelegram: createTelegramCaller(env.TELEGRAM_BOT_TOKEN),
+      chatId: env.TELEGRAM_CHAT_ID,
+      now,
+    }),
     webOrigin: env.WEB_ORIGIN,
+    telegramWebhookSecret: env.TELEGRAM_WEBHOOK_SECRET,
     pingDatabase: async () => {
       await pool.query('SELECT 1');
     },
