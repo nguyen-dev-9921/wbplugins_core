@@ -79,6 +79,12 @@ describe('activate', () => {
     );
     expect(rows.map((row) => row.error_code)).toEqual([null, ErrorCode.LICENSE_OTHER_DEVICE]);
   });
+
+  it('không ghi audit khi key không tồn tại', async () => {
+    await expectErrorCode(activate('WBP-0000-0000-0000-0000', deviceA), ErrorCode.LICENSE_INVALID);
+    const { rows } = await ctx.pool.query('SELECT id FROM audit_log');
+    expect(rows).toEqual([]);
+  });
 });
 
 describe('validate', () => {

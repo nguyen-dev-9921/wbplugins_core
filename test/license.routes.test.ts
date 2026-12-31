@@ -34,6 +34,19 @@ async function createKey(expiresAt = daysFromNow(30)): Promise<string> {
 }
 
 describe('POST /v1/license/activate', () => {
+  it('bỏ ký tự điều khiển, lưu nguyên dấu nháy và câu kiểu SQL như chữ thường', async () => {
+    const response = await post(LICENSE_API_PATHS.activate, {
+      key: await createKey(),
+      deviceHash: deviceA,
+      deviceName: "PC\u0000'; DROP TABLE licenses; --",
+    });
+    expect(response.statusCode).toBe(200);
+    const { rows } = await ctx.pool.query<{ device_name: string }>(
+      'SELECT device_name FROM activations',
+    );
+    expect(rows).toEqual([{ device_name: "PC'; DROP TABLE licenses; --" }]);
+  });
+
   it('200 trả token và ngày hết hạn', async () => {
     const expiresAt = daysFromNow(30);
     const key = await createKey(expiresAt);

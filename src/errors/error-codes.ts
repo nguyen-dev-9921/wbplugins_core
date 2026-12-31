@@ -6,6 +6,10 @@ export const ErrorCode = {
   LICENSE_NOT_ACTIVATED: 1005,
   LICENSE_IDENTITY_TAKEN: 1006,
 
+  ADMIN_LOGIN_FAILED: 1101,
+  ADMIN_SESSION_INVALID: 1102,
+  ADMIN_LOCKED: 1103,
+
   SHOP_LIMIT_REACHED: 2001,
 
   REQUEST_INVALID: 8001,
@@ -14,6 +18,7 @@ export const ErrorCode = {
   RATE_LIMITED: 9001,
   SERVER_ERROR: 9002,
   LEAD_NOT_DELIVERED: 9003,
+  ERROR_REPORT_NOT_DELIVERED: 9004,
 } as const;
 
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];

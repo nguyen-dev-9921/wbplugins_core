@@ -189,8 +189,10 @@ export class LicenseService {
     deviceHash: string,
     meta: RequestMeta,
   ): Promise<void> {
+    const licenseId = check.ok ? check.license.id : check.licenseId;
+    if (licenseId === null) return;
     await this.#deps.repo.insertAudit(tx, {
-      licenseId: check.ok ? check.license.id : check.licenseId,
+      licenseId,
       action,
       errorCode: check.ok ? null : check.errorCode,
       deviceHash,

@@ -1,5 +1,6 @@
 import type { LoggerOptions } from 'pino';
 import type { LogEnv } from '#config/env';
+import { toSafeError } from './safe-error';
 
 export const LOG_REDACT_PATHS = ['req.headers.authorization', '*.key', '*.token', '*.deviceHash'];
 
@@ -25,6 +26,7 @@ export function buildLoggerOptions(env: LogEnv): LoggerOptions {
   return {
     level: env.LOG_LEVEL,
     redact: LOG_REDACT_PATHS,
+    serializers: { err: toSafeError },
     transport: {
       targets: [
         rollTarget(env, ERROR_LOG_NAME, ERROR_LOG_LEVEL),

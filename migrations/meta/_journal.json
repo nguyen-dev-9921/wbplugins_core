@@ -8,6 +8,20 @@
       "when": 1796545995944,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798387548091,
+      "tag": "0001_bumpy_champions",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798702623830,
+      "tag": "0002_aspiring_calypso",
+      "breakpoints": true
     }
   ]
 }

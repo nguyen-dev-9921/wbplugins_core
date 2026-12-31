@@ -1,10 +1,14 @@
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
-import { loadDatabaseEnv } from '#config/env';
+import { loadAlertEnv, loadDatabaseEnv } from '#config/env';
 import { createDatabase } from '#db/client';
 import { createPool } from '#db/pool';
 import { AppError } from '#errors/app-error';
+import { AdminAuthService } from '#modules/admin/admin-auth.service';
+import { adminRepository } from '#modules/admin/admin.repository';
 import { addMonths } from '#lib/dates';
+import { createTelegramCaller } from '#lib/telegram';
+import { createSupportSender } from '#modules/alert/telegram-alerts';
 import { LicenseAdminService } from '#modules/license/license-admin.service';
 import { licenseRepository } from '#modules/license/license.repository';
 import { shopRepository } from '#modules/shop/shop.repository';
@@ -15,6 +19,8 @@ import {
   describeSummary,
   formatDate,
 } from './format';
+import { ACCOUNT_USAGE, runAccountCommand } from './account-commands';
+import { UsageError } from './usage-error';
 
 const USAGE = `Cách dùng: npm run admin -- <lệnh> [tham số]
 
@@ -27,7 +33,8 @@ const USAGE = `Cách dùng: npm run admin -- <lệnh> [tham số]
   revoke <id>                                    Khóa key
   reset-device <id> [--device <mã máy>]          Gỡ một máy, hoặc mọi máy nếu không ghi mã
   list                                           Liệt kê mọi key
-  find --identity <tên>                          Tìm key theo identity của khách`;
+  find --identity <tên>                          Tìm key theo identity của khách
+${ACCOUNT_USAGE}`;
 
 const MAX_MONTHS = 120;
 const IDENTITY_MAX_LENGTH = 100;
@@ -48,8 +55,6 @@ const devicePrefixSchema = z
       .min(MIN_DEVICE_PREFIX_LENGTH)
       .max(DEVICE_ID_LENGTH),
   );
-
-class UsageError extends Error {}
 
 function requireValue<T extends z.ZodType>(schema: T, value: unknown, name: string): z.infer<T> {
   const result = schema.safeParse(value);
@@ -74,7 +79,11 @@ function readLimits(values: { devices?: string; shops?: string }) {
   };
 }
 
-async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
+async function run(
+  admin: LicenseAdminService,
+  auth: AdminAuthService,
+  argv: string[],
+): Promise<void> {
   const { positionals, values } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -89,6 +98,7 @@ async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
     },
   });
   const [command, rawId] = positionals;
+  if (command && (await runAccountCommand(auth, command, rawId))) return;
 
   switch (command) {
     case 'create': {
@@ -173,14 +183,19 @@ async function run(admin: LicenseAdminService, argv: string[]): Promise<void> {
 
 async function main(): Promise<void> {
   const pool = createPool(loadDatabaseEnv().DATABASE_URL);
+  const db = createDatabase(pool);
+  const now = () => new Date();
+  const alertEnv = loadAlertEnv();
   const admin = new LicenseAdminService({
-    db: createDatabase(pool),
+    db,
     repo: licenseRepository,
     shopRepo: shopRepository,
-    now: () => new Date(),
+    now,
+    notify: createSupportSender(alertEnv, createTelegramCaller(alertEnv.TELEGRAM_BOT_TOKEN)),
   });
+  const auth = new AdminAuthService({ db, repo: adminRepository, now });
   try {
-    await run(admin, process.argv.slice(2));
+    await run(admin, auth, process.argv.slice(2));
   } finally {
     await pool.end();
   }

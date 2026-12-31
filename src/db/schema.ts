@@ -20,6 +20,7 @@ const AUDIT_ACTIONS = [
   'admin_revoke',
   'admin_reset_device',
   'admin_limits',
+  'admin_edit',
   'shop_register',
   'shop_release',
 ] as const;
@@ -88,6 +89,36 @@ export const licenseShops = pgTable(
   ],
 );
 
+export const admins = pgTable('admins', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  email: text('email').notNull().unique('admins_email_key'),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+});
+
+export const adminLoginAttempts = pgTable('admin_login_attempts', {
+  ip: text('ip').primaryKey(),
+  attempts: integer('attempts').notNull(),
+  expiresAt: timestamptz('expires_at').notNull(),
+});
+
+export const adminSessions = pgTable(
+  'admin_sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    adminId: bigint('admin_id', { mode: 'number' }).notNull(),
+    expiresAt: timestamptz('expires_at').notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'admin_sessions_admin_id_fkey',
+      columns: [table.adminId],
+      foreignColumns: [admins.id],
+    }).onDelete('cascade'),
+  ],
+);
+
 export const auditLog = pgTable(
   'audit_log',
   {
@@ -97,6 +128,7 @@ export const auditLog = pgTable(
     errorCode: integer('error_code'),
     deviceHash: text('device_hash'),
     ip: text('ip'),
+    adminId: bigint('admin_id', { mode: 'number' }),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
   (table) => [
@@ -104,6 +136,11 @@ export const auditLog = pgTable(
       name: 'audit_log_license_id_fkey',
       columns: [table.licenseId],
       foreignColumns: [licenses.id],
+    }).onDelete('set null'),
+    foreignKey({
+      name: 'audit_log_admin_id_fkey',
+      columns: [table.adminId],
+      foreignColumns: [admins.id],
     }).onDelete('set null'),
     index('audit_log_license_id_created_at_idx').on(table.licenseId, table.createdAt.desc()),
   ],

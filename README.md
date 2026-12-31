@@ -1,7 +1,8 @@
 # Wbplugins backend: server license
 
-Fastify + PostgreSQL. Chỉ làm một việc: kiểm tra license key và đếm số máy, số cửa hàng của mỗi
-key. Code chia tầng route → service → repository, xem `src/modules/`.
+Fastify + PostgreSQL. Việc chính là kiểm tra license key và đếm số máy, số cửa hàng của mỗi
+key; ngoài ra nhận yêu cầu tư vấn từ web, chuyển báo lỗi của app về Telegram và phục vụ trang
+`admin/`. Code chia tầng route → service → repository, xem `src/modules/`.
 
 ## Cần có
 
@@ -40,6 +41,9 @@ npm run admin -- revoke <id>
 npm run admin -- limits <id> --devices 2 --shops 5
 npm run admin -- devices <id>                         # máy đang gắn và số shop mỗi máy
 npm run admin -- reset-device <id> --device 8F2C-41D9  # bỏ --device để gỡ mọi máy
+npm run admin -- account-create ban@example.com       # tài khoản trang admin, hỏi mật khẩu
+npm run admin -- account-password ban@example.com
+npm run admin -- account-list
 ```
 
 ## API
@@ -52,6 +56,19 @@ npm run admin -- reset-device <id> --device 8F2C-41D9  # bỏ --device để g�
 | `POST /v1/shops/register`     | `key, deviceHash, shopHash`   | 200 `{ token, expiresAt }` |
 | `POST /v1/shops/release`      | `key, deviceHash, shopHash`   | 200 `{ token, expiresAt }` |
 | `GET /health`                 |                               | 200 `{ status: "ok" }`     |
+
+`POST /v1/error-reports` nhận báo lỗi từ app (header `Authorization: Bearer <token license>`, trả
+204). Các route `/v1/admin/*` dùng cookie phiên, khai báo ở `src/modules/admin/admin.types.ts`.
+
+## Telegram
+
+| Biến                       | Dùng cho                                                         |
+| -------------------------- | ---------------------------------------------------------------- |
+| `TELEGRAM_BOT_TOKEN`       | Bot gửi tin                                                      |
+| `TELEGRAM_CHAT_ID`         | Nhóm nhận yêu cầu tư vấn và tin tạo, khóa key                    |
+| `TELEGRAM_THREAD_ID`       | Topic trong nhóm đó, để trống nếu không dùng topic               |
+| `TELEGRAM_ERROR_CHAT_ID`   | Nhóm nhận báo lỗi của app; thiếu thì app giữ báo cáo để gửi sau  |
+| `TELEGRAM_ERROR_THREAD_ID` | Topic nhận báo lỗi                                               |
 
 Lỗi luôn có dạng `{ error: { code, message } }`. Bảng mã nằm ở `src/errors/error-codes.ts`,
 bảng mã → HTTP status ở `src/errors/error-catalog.ts`.

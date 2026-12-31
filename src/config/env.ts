@@ -10,6 +10,11 @@ const LogEnvSchema = z.object({
   LOG_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
 });
 
+const optionalThreadId = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.coerce.number().int().positive().optional(),
+);
+
 const ServerEnvSchema = DatabaseEnvSchema.extend(LogEnvSchema.shape).extend({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().min(1).default('127.0.0.1'),
@@ -22,8 +27,20 @@ const ServerEnvSchema = DatabaseEnvSchema.extend(LogEnvSchema.shape).extend({
   TELEGRAM_BOT_TOKEN: z.string().optional(),
   TELEGRAM_CHAT_ID: z.string().optional(),
   TELEGRAM_WEBHOOK_SECRET: z.string().optional(),
+  TELEGRAM_THREAD_ID: optionalThreadId,
+  TELEGRAM_ERROR_CHAT_ID: z.string().optional(),
+  TELEGRAM_ERROR_THREAD_ID: optionalThreadId,
 });
 
+const AlertEnvSchema = z.object({
+  TELEGRAM_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_CHAT_ID: z.string().optional(),
+  TELEGRAM_THREAD_ID: optionalThreadId.catch(undefined),
+  TELEGRAM_ERROR_CHAT_ID: z.string().optional(),
+  TELEGRAM_ERROR_THREAD_ID: optionalThreadId.catch(undefined),
+});
+
+export type AlertEnv = z.infer<typeof AlertEnvSchema>;
 export type LogEnv = z.infer<typeof LogEnvSchema>;
 export type DatabaseEnv = z.infer<typeof DatabaseEnvSchema>;
 export type ServerEnv = z.infer<typeof ServerEnvSchema>;
@@ -42,6 +59,10 @@ export function loadDatabaseEnv(source: NodeJS.ProcessEnv = process.env): Databa
 
 export function loadLogEnv(source: NodeJS.ProcessEnv = process.env): LogEnv {
   return parseEnv(LogEnvSchema, source);
+}
+
+export function loadAlertEnv(source: NodeJS.ProcessEnv = process.env): AlertEnv {
+  return parseEnv(AlertEnvSchema, source);
 }
 
 export function loadServerEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {

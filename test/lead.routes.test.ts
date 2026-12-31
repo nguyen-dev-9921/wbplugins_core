@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '#errors/error-codes';
 import { LEAD_API_PATHS } from '#modules/lead/lead.types';
-import { createTelegramCaller } from '#modules/lead/telegram';
+import { createTelegramCaller } from '#lib/telegram';
 import {
   createTestContext,
   TELEGRAM_CHAT_ID,

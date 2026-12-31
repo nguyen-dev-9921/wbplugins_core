@@ -2,7 +2,14 @@ import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import { ErrorCode } from './errors/error-codes';
 import { AppError } from './errors/app-error';
-import { errorHandler, notFoundHandler } from './http/error-handler';
+import {
+  createErrorHandler,
+  notFoundHandler,
+  type ReportServerFailure,
+} from './http/error-handler';
+import { registerAdminRoutes, type AdminRouteServices } from './modules/admin/admin.routes';
+import { registerErrorReportRoutes } from './modules/error-report/error-report.routes';
+import type { ErrorReportService } from './modules/error-report/error-report.service';
 import { registerLeadRoutes } from './modules/lead/lead.routes';
 import type { LeadService } from './modules/lead/lead.service';
 import { registerTelegramWebhookRoutes } from './modules/lead/telegram-webhook.routes';
@@ -18,12 +25,15 @@ export interface AppDeps {
   licenseService: LicenseService;
   shopService: ShopService;
   leadService: LeadService;
+  errorReportService: ErrorReportService;
+  admin: AdminRouteServices;
   webOrigin: string;
   telegramWebhookSecret?: string | undefined;
   pingDatabase: () => Promise<void>;
   rateLimitMax: number;
   trustProxy: boolean;
   logger: FastifyBaseLogger | false;
+  reportServerFailure: ReportServerFailure;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -33,7 +43,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     bodyLimit: BODY_LIMIT_BYTES,
   });
 
-  app.setErrorHandler(errorHandler);
+  app.setErrorHandler(createErrorHandler(deps.reportServerFailure));
   app.setNotFoundHandler(notFoundHandler);
 
   await app.register(rateLimit, {
@@ -51,6 +61,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   registerShopRoutes(app, deps.shopService);
   registerLeadRoutes(app, deps.leadService, deps.webOrigin);
   registerTelegramWebhookRoutes(app, deps.leadService, deps.telegramWebhookSecret);
+  registerErrorReportRoutes(app, deps.errorReportService);
+  registerAdminRoutes(app, deps.admin);
 
   return app;
 }
